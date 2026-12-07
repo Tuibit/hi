@@ -1,184 +1,222 @@
+-- LocalScript: đặt trong StarterPlayer > StarterPlayerScripts
+-- Menu chỉnh tốc độ chạy (WalkSpeed), tối đa 500.
+-- Kéo thanh trượt, bấm nút + / - (mỗi lần 10) hoặc gõ số vào ô nhập.
+-- Nhấn phím M để ẩn/hiện menu.
+
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local CoreGui = game:GetService("CoreGui")
 local UserInputService = game:GetService("UserInputService")
 
-local LocalPlayer = Players.LocalPlayer
+local player = Players.LocalPlayer
 
--- Cấu hình
-local speedStep = 10         -- Khoảng tăng/giảm mỗi lần bấm nút +/-
-local defaultSpeed = 16      -- Tốc độ mặc định của Roblox
-local currentSpeed = 50      -- Tốc độ muốn đặt khi BẬT
-local isEnabled = false
+local MIN_SPEED = 0
+local MAX_SPEED = 500
+local DEFAULT_SPEED = 16
+local STEP = 10 -- mỗi lần bấm + hoặc - thay đổi bao nhiêu
+local currentSpeed = DEFAULT_SPEED
 
--- Hàm lấy Humanoid an toàn
-local function getHumanoid()
-	local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-	return char:WaitForChild("Humanoid", 5)
-end
+-- ===== Giao diện =====
+local gui = Instance.new("ScreenGui")
+gui.Name = "SpeedMenu"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
 
--- Vòng lặp duy trì tốc độ (Tránh bị game tự động đè lại WalkSpeed)
-RunService.Stepped:Connect(function()
-	local hum = getHumanoid()
-	if hum then
-		if isEnabled then
-			hum.WalkSpeed = currentSpeed
-		end
-	end
-end)
-
--- Tạo GUI
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "SpeedGui_Fixed"
-screenGui.ResetOnSpawn = false
-
-pcall(function()
-	screenGui.Parent = CoreGui
-end)
-if not screenGui.Parent then
-	screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
-end
-
-local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0, 180, 0, 110)
-mainFrame.Position = UDim2.new(0.05, 0, 0.4, 0)
-mainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-mainFrame.Active = true
-mainFrame.Parent = screenGui
-
-local uiCorner = Instance.new("UICorner")
-uiCorner.CornerRadius = UDim.new(0, 8)
-uiCorner.Parent = mainFrame
-
--- Hàm hỗ trợ Kéo/Thả Menu
-local function makeDraggable(frame)
-	local dragging, dragInput, dragStart, startPos
-	frame.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-			dragging = true
-			dragStart = input.Position
-			startPos = frame.Position
-			input.Changed:Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then
-					dragging = false
-				end
-			end)
-		end
-	end)
-	frame.InputChanged:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-			dragInput = input
-		end
-	end)
-	UserInputService.InputChanged:Connect(function(input)
-		if input == dragInput and dragging then
-			local delta = input.Position - dragStart
-			frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
-		end
-	end)
-end
-makeDraggable(mainFrame)
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(280, 150)
+frame.Position = UDim2.new(0, 20, 0.5, -75)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+frame.BorderSizePixel = 0
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 
 local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 30)
-title.BackgroundTransparency = 1
-title.Text = "Menu Speed (" .. currentSpeed .. ")"
-title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.TextSize = 13
-title.Font = Enum.Font.SourceSansBold
-title.Parent = mainFrame
+title.Size = UDim2.new(1, 0, 0, 32)
+title.BackgroundColor3 = Color3.fromRGB(45, 45, 58)
+title.BorderSizePixel = 0
+title.Text = "Speed Menu (tối đa " .. MAX_SPEED .. ")"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+title.Parent = frame
+Instance.new("UICorner", title).CornerRadius = UDim.new(0, 10)
 
-local toggleBtn = Instance.new("TextButton")
-toggleBtn.Size = UDim2.new(0.9, 0, 0, 30)
-toggleBtn.Position = UDim2.new(0.05, 0, 0.3, 0)
-toggleBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
-toggleBtn.Text = "Trạng thái: TẮT"
-toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-toggleBtn.Font = Enum.Font.SourceSans
-toggleBtn.TextSize = 14
-toggleBtn.Parent = mainFrame
-
-local btnCorner1 = Instance.new("UICorner")
-btnCorner1.CornerRadius = UDim.new(0, 6)
-btnCorner1.Parent = toggleBtn
-
-local upBtn = Instance.new("TextButton")
-upBtn.Size = UDim2.new(0.425, 0, 0, 30)
-upBtn.Position = UDim2.new(0.05, 0, 0.65, 0)
-upBtn.BackgroundColor3 = Color3.fromRGB(50, 150, 50)
-upBtn.Text = "+ Speed"
-upBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-upBtn.Font = Enum.Font.SourceSansBold
-upBtn.TextSize = 14
-upBtn.Parent = mainFrame
-
-local btnCorner2 = Instance.new("UICorner")
-btnCorner2.CornerRadius = UDim.new(0, 6)
-btnCorner2.Parent = upBtn
-
-local downBtn = Instance.new("TextButton")
-downBtn.Size = UDim2.new(0.425, 0, 0, 30)
-downBtn.Position = UDim2.new(0.525, 0, 0.65, 0)
-downBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 150)
-downBtn.Text = "- Speed"
-downBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-downBtn.Font = Enum.Font.SourceSansBold
-downBtn.TextSize = 14
-downBtn.Parent = mainFrame
-
-local btnCorner3 = Instance.new("UICorner")
-btnCorner3.CornerRadius = UDim.new(0, 6)
-btnCorner3.Parent = downBtn
-
--- Cập nhật tiêu đề hiển thị tốc độ
-local function updateTitle()
-	title.Text = "Menu Speed (" .. currentSpeed .. ")"
+local function makeStepButton(text, x)
+	local btn = Instance.new("TextButton")
+	btn.Position = UDim2.fromOffset(x, 44)
+	btn.Size = UDim2.fromOffset(40, 28)
+	btn.BackgroundColor3 = Color3.fromRGB(90, 170, 255)
+	btn.BorderSizePixel = 0
+	btn.Text = text
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 20
+	btn.Parent = frame
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+	return btn
 end
 
--- Sự kiện Bật / Tắt
-toggleBtn.MouseButton1Click:Connect(function()
-	local hum = getHumanoid()
-	isEnabled = not isEnabled
-	
-	if isEnabled then
-		toggleBtn.Text = "Trạng thái: BẬT"
-		toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 200, 50)
-		if hum then hum.WalkSpeed = currentSpeed end
-	else
-		toggleBtn.Text = "Trạng thái: TẮT"
-		toggleBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
-		if hum then hum.WalkSpeed = defaultSpeed end
+local minusBtn = makeStepButton("-", 16)
+local plusBtn = makeStepButton("+", 224)
+
+local box = Instance.new("TextBox")
+box.Position = UDim2.fromOffset(62, 44)
+box.Size = UDim2.fromOffset(156, 28)
+box.BackgroundColor3 = Color3.fromRGB(55, 55, 70)
+box.BorderSizePixel = 0
+box.Text = tostring(currentSpeed)
+box.PlaceholderText = "0 - " .. MAX_SPEED
+box.TextColor3 = Color3.new(1, 1, 1)
+box.Font = Enum.Font.GothamBold
+box.TextSize = 14
+box.ClearTextOnFocus = false
+box.Parent = frame
+Instance.new("UICorner", box).CornerRadius = UDim.new(0, 6)
+
+local bar = Instance.new("Frame")
+bar.Position = UDim2.fromOffset(16, 88)
+bar.Size = UDim2.new(1, -32, 0, 12)
+bar.BackgroundColor3 = Color3.fromRGB(70, 70, 90)
+bar.BorderSizePixel = 0
+bar.Parent = frame
+Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
+
+local fill = Instance.new("Frame")
+fill.Size = UDim2.new(0, 0, 1, 0)
+fill.BackgroundColor3 = Color3.fromRGB(90, 170, 255)
+fill.BorderSizePixel = 0
+fill.Parent = bar
+Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+
+local knob = Instance.new("Frame")
+knob.Size = UDim2.fromOffset(18, 18)
+knob.BackgroundColor3 = Color3.new(1, 1, 1)
+knob.BorderSizePixel = 0
+knob.ZIndex = 2
+knob.Parent = bar
+Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+local resetBtn = Instance.new("TextButton")
+resetBtn.Position = UDim2.fromOffset(16, 110)
+resetBtn.Size = UDim2.new(1, -32, 0, 30)
+resetBtn.BackgroundColor3 = Color3.fromRGB(200, 70, 70)
+resetBtn.BorderSizePixel = 0
+resetBtn.Text = "Reset về " .. DEFAULT_SPEED
+resetBtn.TextColor3 = Color3.new(1, 1, 1)
+resetBtn.Font = Enum.Font.GothamBold
+resetBtn.TextSize = 14
+resetBtn.Parent = frame
+Instance.new("UICorner", resetBtn).CornerRadius = UDim.new(0, 6)
+
+-- ===== Logic tốc độ =====
+local function applySpeed()
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.WalkSpeed = currentSpeed
+	end
+end
+
+local function updateUI()
+	local ratio = (currentSpeed - MIN_SPEED) / (MAX_SPEED - MIN_SPEED)
+	fill.Size = UDim2.new(ratio, 0, 1, 0)
+	knob.Position = UDim2.new(ratio, -9, 0.5, -9)
+	box.Text = tostring(currentSpeed)
+end
+
+local function setSpeed(value)
+	value = tonumber(value)
+	if not value then
+		updateUI() -- nhập sai thì trả về giá trị cũ
+		return
+	end
+	currentSpeed = math.clamp(math.floor(value + 0.5), MIN_SPEED, MAX_SPEED)
+	applySpeed()
+	updateUI()
+end
+
+box.FocusLost:Connect(function()
+	setSpeed(box.Text)
+end)
+
+resetBtn.MouseButton1Click:Connect(function()
+	setSpeed(DEFAULT_SPEED)
+end)
+
+minusBtn.MouseButton1Click:Connect(function()
+	setSpeed(currentSpeed - STEP)
+end)
+
+plusBtn.MouseButton1Click:Connect(function()
+	setSpeed(currentSpeed + STEP)
+end)
+
+-- Giữ tốc độ sau khi hồi sinh
+player.CharacterAdded:Connect(function(character)
+	character:WaitForChild("Humanoid")
+	applySpeed()
+end)
+
+-- ===== Kéo thanh trượt + kéo menu =====
+local draggingSlider = false
+local draggingFrame = false
+local dragStart, startPos
+
+local function isPress(input)
+	return input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch
+end
+
+local function isMove(input)
+	return input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch
+end
+
+local function sliderFromX(x)
+	local ratio = math.clamp((x - bar.AbsolutePosition.X) / bar.AbsoluteSize.X, 0, 1)
+	setSpeed(MIN_SPEED + ratio * (MAX_SPEED - MIN_SPEED))
+end
+
+bar.InputBegan:Connect(function(input)
+	if isPress(input) then
+		draggingSlider = true
+		sliderFromX(input.Position.X)
 	end
 end)
 
--- Sự kiện Tăng Tốc (+)
-upBtn.MouseButton1Click:Connect(function()
-	currentSpeed = currentSpeed + speedStep
-	updateTitle()
-	if isEnabled then
-		local hum = getHumanoid()
-		if hum then hum.WalkSpeed = currentSpeed end
+title.InputBegan:Connect(function(input)
+	if isPress(input) then
+		draggingFrame = true
+		dragStart = input.Position
+		startPos = frame.Position
 	end
 end)
 
--- Sự kiện Giảm Tốc (-)
-downBtn.MouseButton1Click:Connect(function()
-	if currentSpeed - speedStep >= 0 then
-		currentSpeed = currentSpeed - speedStep
-	else
-		currentSpeed = 0
-	end
-	updateTitle()
-	if isEnabled then
-		local hum = getHumanoid()
-		if hum then hum.WalkSpeed = currentSpeed end
+UserInputService.InputChanged:Connect(function(input)
+	if not isMove(input) then return end
+	if draggingSlider then
+		sliderFromX(input.Position.X)
+	elseif draggingFrame then
+		local delta = input.Position - dragStart
+		frame.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y
+		)
 	end
 end)
 
--- Khi hồi sinh, nếu đang BẬT thì tự áp dụng lại tốc độ
-LocalPlayer.CharacterAdded:Connect(function(char)
-	local hum = char:WaitForChild("Humanoid", 5)
-	if hum and isEnabled then
-		hum.WalkSpeed = currentSpeed
+UserInputService.InputEnded:Connect(function(input)
+	if isPress(input) then
+		draggingSlider = false
+		draggingFrame = false
 	end
 end)
+
+-- Phím M để ẩn/hiện menu
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.KeyCode == Enum.KeyCode.M then
+		frame.Visible = not frame.Visible
+	end
+end)
+
+updateUI()
+applySpeed()
